@@ -69,6 +69,7 @@ concurrency:
 on:
   push:
     branches-ignore:
+      - 'ci/verify-28863-fdcad8f'
       - 'gh-readonly-queue/**'
       - 'dependabot/**'
     paths-ignore:
