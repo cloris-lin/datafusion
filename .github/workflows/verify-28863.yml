@@ -1,4 +1,4 @@
-name: Verify DataFusion 28863 source plans
+name: Verify DataFusion 28863 Avro test correction
 on:
   push:
     branches: ['ci/verify-28863-fdcad8f']
@@ -20,12 +20,21 @@ jobs:
           ref: fdcad8f1b31a5a04bcb14a55ee63758d47bd0fe3
           persist-credentials: false
           submodules: false
-      - name: Check revision, Rust toolchain and formatting
+      - name: Check revision, apply one-line candidate and verify format
         shell: bash
         run: |
           set -euo pipefail
           git rev-parse HEAD
           test "$(git rev-parse HEAD)" = "fdcad8f1b31a5a04bcb14a55ee63758d47bd0fe3"
+          file=datafusion/proto/tests/cases/plans/sources.rs
+          git hash-object "$file"
+          test "$(git hash-object "$file")" = "fa591ce75d99eef49be044f780244cac833d94ed"
+          sed -i '549s/let proto = protobuf::PhysicalPlanNode {/let proto = PhysicalPlanNode {/' "$file"
+          git hash-object "$file"
+          test "$(git hash-object "$file")" = "56cc51c727c5552945de27e14d92559ac22e16da"
+          test "$(git diff --numstat)" = "$(printf '1\t1\t%s' "$file")"
+          git diff --check
+          git diff -- "$file"
           rustup toolchain install 1.99.1 --profile minimal --component rustfmt --no-self-update
           rustc +1.99.1 -Vv
           cargo +1.99.1 fmt -p datafusion-proto -- --check
@@ -47,4 +56,4 @@ jobs:
           cargo +1.99.1 test --locked --profile ci -p datafusion-proto --test proto_integration "${opts[@]}" cases::plans::sources:: -- --color never --test-threads=1 2>&1 | tee "$log"
           grep -Fxq "test cases::plans::sources::$expected ... ok" "$log"
           grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed;' "$log" >> "$GITHUB_STEP_SUMMARY"
-          printf 'Avro %s, %s passed at %s\n' "$AVRO" "$expected" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Avro %s, %s passed with one-line candidate on %s\n' "$AVRO" "$expected" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
